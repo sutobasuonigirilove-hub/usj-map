@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="USJ絶叫回避MAP" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon.png" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <title>USJ 絶叫回避ガイド MAP</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overscroll-behavior-y: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulsePin {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.14); }
+    }
+    .pin-selected {
+      animation: pulsePin 1.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="pb-24 select-none">
+
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🎢</span>
+          <h1 class="font-bold text-base sm:text-lg tracking-tight truncate">USJ 絶叫回避ガイド MAP</h1>
+        </div>
+        <p class="text-[11px] text-slate-300 truncate">怖さランク(A〜E) × 苦手要素除外フィルター</p>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="syncBadge" class="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-700 text-slate-300">
+          接続中...
+        </span>
+        <button id="btnFavFilter" type="button" class="text-xs font-bold px-2.5 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-amber-300 flex items-center gap-1 active:scale-95 transition">
+          <span>★</span><span id="favCountBadge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテナ -->
+  <main class="max-w-2xl mx-auto px-3 pt-3 space-y-3">
+
+    <!-- フィルターパネル（リスト・MAP共通） -->
+    <section id="filterSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 space-y-3.5">
+      <!-- 怖さレベル -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-700">1. 乗れる怖さレベル（複数選択）</span>
+          <div class="flex gap-1.5">
+            <button id="presetSafe" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 active:scale-95">
+              絶叫苦手(C〜E)
+            </button>
+            <button id="presetAll" type="button" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 active:scale-95">
+              全て(A〜E)
+            </button>
+          </div>
+        </div>
+        <div id="levelButtons" class="grid grid-cols-5 gap-1.5"></div>
+        <p id="levelHint" class="text-[11px] text-slate-500 mt-1.5 leading-snug"></p>
+      </div>
+
+      <!-- 苦手要素タグ -->
+      <div class="pt-2 border-t border-slate-100">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-700">2. 許容できる要素（苦手はチェックを外す）</span>
+          <button id="btnAllTagsOn" type="button" class="text-[11px] text-sky-600 font-bold">全てON</button>
+        </div>
+        <div id="tagButtons" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- エリア＆キーワード検索 -->
+      <div class="pt-2 border-t border-slate-100 space-y-2">
+        <div id="areaPills" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+        <div class="flex gap-2">
+          <input id="searchInput" type="search" placeholder="アトラクション名・特徴で検索..."
+            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-sky-500" />
+          <select id="sortSelect" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 font-medium text-slate-700 shrink-0">
+            <option value="safe">安心順(E→A)</option>
+            <option value="scary">絶叫順(A→E)</option>
+            <option value="area">エリア順</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 件数バー -->
+    <div id="resultHeader" class="flex items-center justify-between px-1">
+      <p class="text-xs font-bold text-slate-600">
+        該当アトラクション: <span id="resultCount" class="text-base text-sky-600 font-extrabold">0</span> 件
+      </p>
+      <span id="activeFilterSummary" class="text-[11px] text-slate-400"></span>
+    </div>
+
+    <!-- ビュー1: リスト表示 -->
+    <section id="viewList" class="space-y-2.5"></section>
+
+    <!-- ビュー2: エリアMAP表示 -->
+    <section id="viewMap" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-700">パーク全体MAP（ピンをタップで詳細）</span>
+          <span class="text-[11px] text-slate-500">フィルター連動中</span>
+        </div>
+        <div class="relative w-full aspect-[4/3] bg-sky-50">
+          <svg id="parkMapSvg" viewBox="0 0 100 100" class="w-full h-full">
+            <rect x="0" y="0" width="100" height="100" fill="#e0f2fe" />
+            <path d="M 38,34 Q 58,30 68,46 Q 66,64 46,66 Q 34,58 38,34 Z" fill="#7dd3fc" opacity="0.75" />
+            <text x="52" y="51" font-size="3.2" fill="#0369a1" text-anchor="middle" font-weight="bold">ラグーン</text>
+            <rect x="4" y="8" width="24" height="24" rx="4" fill="#fce7f3" stroke="#f9a8d4" stroke-width="0.5" />
+            <text x="16" y="12" font-size="2.6" fill="#be185d" text-anchor="middle" font-weight="bold">ワンダーランド</text>
+            <rect x="38" y="6" width="26" height="22" rx="4" fill="#ede9fe" stroke="#c4b5fd" stroke-width="0.5" />
+            <text x="51" y="10" font-size="2.6" fill="#5b21b6" text-anchor="middle" font-weight="bold">ハリポタ</text>
+            <rect x="68" y="6" width="28" height="24" rx="4" fill="#fee2e2" stroke="#fca5a5" stroke-width="0.5" />
+            <text x="82" y="10" font-size="2.6" fill="#b91c1c" text-anchor="middle" font-weight="bold">ニンテンドー</text>
+            <rect x="72" y="33" width="22" height="13" rx="3" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.5" />
+            <text x="83" y="36.5" font-size="2.4" fill="#1d4ed8" text-anchor="middle" font-weight="bold">アミティ</text>
+            <rect x="72" y="48" width="22" height="11" rx="3" fill="#cffafe" stroke="#67e8f9" stroke-width="0.5" />
+            <text x="83" y="51.5" font-size="2.3" fill="#0e7490" text-anchor="middle" font-weight="bold">ウォーターワールド</text>
+            <rect x="66" y="61" width="28" height="18" rx="4" fill="#dcfce7" stroke="#86efac" stroke-width="0.5" />
+            <text x="80" y="64.5" font-size="2.6" fill="#15803d" text-anchor="middle" font-weight="bold">ジュラシック</text>
+            <rect x="4" y="35" width="26" height="26" rx="4" fill="#fef3c7" stroke="#fcd34d" stroke-width="0.5" />
+            <text x="17" y="38.5" font-size="2.6" fill="#b45309" text-anchor="middle" font-weight="bold">ハリウッド</text>
+            <rect x="8" y="62" width="22" height="10" rx="3" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="0.5" />
+            <text x="19" y="68" font-size="2.3" fill="#334155" text-anchor="middle" font-weight="bold">ニューヨーク</text>
+            <rect x="16" y="73" width="24" height="19" rx="4" fill="#fef9c3" stroke="#fde047" stroke-width="0.5" />
+            <text x="28" y="76.5" font-size="2.6" fill="#a16207" text-anchor="middle" font-weight="bold">ミニオン</text>
+            <g id="mapPinsLayer"></g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- MAPピン選択時のプレビューカード -->
+      <div id="mapSelectedCard" class="hidden"></div>
+    </section>
+
+    <!-- ビュー3: 開発者モード -->
+    <section id="viewDev" class="hidden space-y-3">
+      <!-- パスコードロック画面 -->
+      <div id="devLockScreen" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 text-center space-y-4">
+        <div class="w-12 h-12 rounded-full bg-slate-900 text-white flex items-center justify-center mx-auto text-xl">🔒</div>
+        <div>
+          <h2 class="font-bold text-base text-slate-900">開発者モード認証</h2>
+          <p class="text-xs text-slate-500 mt-1">アトラクションの追加・ランク編集を行うには秘密のコードを入力してください。</p>
+        </div>
+        <div class="max-w-xs mx-auto space-y-2.5">
+          <input id="devPassInput" type="password" inputmode="numeric" maxlength="10" placeholder="秘密のコードを入力"
+            class="w-full text-center text-lg tracking-widest font-bold bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:border-slate-900" />
+          <p id="devPassError" class="hidden text-xs font-bold text-rose-600">コードが正しくありません</p>
+          <button id="btnDevUnlock" type="button" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm active:scale-95 transition">
+            ロック解除
+          </button>
+        </div>
+      </div>
+
+      <!-- 開発者エディタ本体 -->
+      <div id="devEditorBody" class="hidden space-y-3">
+        <div class="bg-slate-900 text-white rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-bold text-sm flex items-center gap-1.5">🛠️ 開発者データ管理（全端末同期）</h2>
+              <p class="text-[11px] text-slate-300 mt-0.5">変更すると全スマホ・PCに即座に反映されます</p>
+            </div>
+            <button id="btnDevLock" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold">
+              ロック
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnToggleAddForm" type="button" class="flex-1 py-2 px-3 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs active:scale-95">
+              ＋ 新規アトラクション追加
+            </button>
+            <button id="btnDevResetDefault" type="button" class="py-2 px-3 rounded-xl bg-rose-600/90 text-white font-bold text-xs active:scale-95">
+              初期26種に戻す
+            </button>
+          </div>
+        </div>
+
+        <!-- 新規追加フォーム -->
+        <form id="devAddForm" class="hidden bg-white rounded-2xl shadow-sm border-2 border-emerald-400 p-4 space-y-3">
+          <h3 class="font-bold text-sm text-emerald-800">新規アトラクション登録</h3>
+          <div class="space-y-2.5 text-xs">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">アトラクション名 *</label>
+              <input id="newAttrName" type="text" required placeholder="例：期間限定 XRライド"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="font-bold text-slate-700 block mb-1">エリア *</label>
+                <select id="newAttrArea" class="w-full border border-slate-300 rounded-xl px-2.5 py-2"></select>
+              </div>
+              <div>
+                <label class="font-bold text-slate-700 block mb-1">怖さランク *</label>
+                <select id="newAttrLevel" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+                  <option value="E">E（首さえ安定すればよゆー）</option>
+                  <option value="D" selected>D（未就学児でもよゆー）</option>
+                  <option value="C">C（低学年ならよゆー）</option>
+                  <option value="B">B（小学5年生ぐらいから）</option>
+                  <option value="A">A（最恐クラス）</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">該当する苦手要素タグ</label>
+              <div id="newAttrTagsBox" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="font-bold text-slate-700 block mb-1">身長制限</label>
+                <input id="newAttrHeight" type="text" placeholder="例：122cm以上" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+              </div>
+              <div>
+                <label class="font-bold text-slate-700 block mb-1">所要時間</label>
+                <input id="newAttrDuration" type="text" placeholder="例：約5分" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+              </div>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">怖さ・特徴メモ</label>
+              <textarea id="newAttrAdvice" rows="2" placeholder="どんな動き・演出があるか" class="w-full border border-slate-300 rounded-xl px-3 py-2"></textarea>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">攻略・安心のコツ</label>
+              <textarea id="newAttrTips" rows="2" placeholder="苦手な人向けの対策アドバイス" class="w-full border border-slate-300 rounded-xl px-3 py-2"></textarea>
+            </div>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs active:scale-95">
+              保存して全端末に反映
+            </button>
+            <button id="btnCancelAddForm" type="button" class="px-4 py-2.5 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs">
+              キャンセル
+            </button>
+          </div>
+        </form>
+
+        <!-- 既存アトラクション一覧エディタ -->
+        <div id="devAttrList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 詳細モーダル -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="detailModalBody" class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[88vh] overflow-y-auto shadow-2xl space-y-4"></div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <!-- 下部タブナビゲーション -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-lg">
+    <div class="max-w-2xl mx-auto grid grid-cols-3 h-16">
+      <button id="tabList" type="button" class="flex flex-col items-center justify-center gap-0.5 text-sky-600 font-bold">
+        <span class="text-lg">📋</span>
+        <span class="text-[11px]">リスト一覧</span>
+      </button>
+      <button id="tabMap" type="button" class="flex flex-col items-center justify-center gap-0.5 text-slate-400 font-bold">
+        <span class="text-lg">🗺️</span>
+        <span class="text-[11px]">エリアMAP</span>
+      </button>
+      <button id="tabDev" type="button" class="flex flex-col items-center justify-center gap-0.5 text-slate-400 font-bold">
+        <span class="text-lg">🔐</span>
+        <span class="text-[11px]">開発者設定</span>
+      </button>
+    </div>
+  </nav>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBc9EUwlYzh-eaDedxm_zmxkCTh4iCo3LE",
+      authDomain: "usj-map-4880f.firebaseapp.com",
+      projectId: "usj-map-4880f",
+      storageBucket: "usj-map-4880f.firebasestorage.app",
+      messagingSenderId: "891637218111",
+      appId: "1:891637218111:web:57a6b455a8278234dbb18a"
+    };
+
+    const DEV_SECRET_CODE = "2011";
+    const LOCAL_CACHE_KEY = "usj_scare_map_cache_v3";
+
+    const LEVEL_META = {
+      A: { label: "A", title: "最恐クラス", desc: "A：最恐クラス（強烈な落下・高所・絶叫）", badge: "bg-rose-600 text-white", ring: "border-rose-600 bg-rose-50 text-rose-700", pin: "#e11d48", order: 5 },
+      B: { label: "B", title: "小5〜目安", desc: "B：小学5年生ぐらいから乗れるスリル系", badge: "bg-orange-500 text-white", ring: "border-orange-500 bg-orange-50 text-orange-700", pin: "#f97316", order: 4 },
+      C: { label: "C", title: "低学年OK", desc: "C：低学年ならよゆー（入門コースター・映像系）", badge: "bg-amber-400 text-slate-900", ring: "border-amber-400 bg-amber-50 text-amber-800", pin: "#f59e0b", order: 3 },
+      D: { label: "D", title: "未就学児OK", desc: "D：未就学児でもよゆー（軽めの揺れ・演出のみ）", badge: "bg-sky-500 text-white", ring: "border-sky-500 bg-sky-50 text-sky-700", pin: "#0ea5e9", order: 2 },
+      E: { label: "E", title: "首すわりOK", desc: "E：首さえ安定すればよゆー（平和ライド・ショー）", badge: "bg-emerald-500 text-white", ring: "border-emerald-500 bg-emerald-50 text-emerald-700", pin: "#10b981", order: 1 }
+    };
+
+    const ALL_TAGS = ["浮遊感", "高所", "スピード", "ホラー", "ドッキリ"];
+    const TAG_ICONS = {
+      "浮遊感": "🫧",
+      "高所": "🏔️",
+      "スピード": "💨",
+      "ホラー": "👻",
+      "ドッキリ": "⚡"
+    };
+
+    const AREA_COORDS = {
+      "スーパー・ニンテンドー・ワールド": { x: 82, y: 18 },
+      "ウィザーディング・ワールド・オブ・ハリー・ポッター": { x: 51, y: 17 },
+      "ミニオン・パーク": { x: 28, y: 82 },
+      "ユニバーサル・ワンダーランド": { x: 16, y: 20 },
+      "ジュラシック・パーク": { x: 80, y: 70 },
+      "ハリウッド・エリア": { x: 17, y: 48 },
+      "ニューヨーク・エリア": { x: 19, y: 67 },
+      "アミティ・ビレッジ": { x: 83, y: 39 },
+      "ウォーターワールド": { x: 83, y: 53 }
+    };
+
+    const DEFAULT_ATTRACTIONS = [
+      { id: "mario-kart", areaOrder: 1, name: "マリオカート ～クッパの挑戦状～", area: "スーパー・ニンテンドー・ワールド", level: "D", tags: ["ドッキリ"], height: "122cm以上（同伴107cm以上）", duration: "約5分", advice: "ARゴーグルを装着してハンドル操作＆甲羅を投げる体験型ライド。スピード感は映像演出のみで、実際のカートはゆっくり進むため急降下や浮遊感は一切ありません。", tips: "クッパ城内の重厚な演出やドッスンなどの効果音で少し驚きますが、絶叫が苦手な方や未就学児（107cm以上）でも安心して楽しめます！", x: 73, y: 15 },
+      { id: "yoshi-adventure", areaOrder: 2, name: "ヨッシー・アドベンチャー", area: "スーパー・ニンテンドー・ワールド", level: "E", tags: [], height: "122cm以上（同伴86cm以上）", duration: "約5分", advice: "ヨッシーの背中に乗ってマリオの世界をゆっくりお散歩する超平和ライド！急発進・落下・驚かし要素はゼロで、景色と音楽を心から楽しめます。", tips: "絶叫NGの方のオアシス。ニンテンドー・ワールドの美しい全景を安全に一望できる最高の癒やしライドです。", x: 80, y: 23 },
+      { id: "powerup-band-key", areaOrder: 3, name: "パワーアップバンド・キーチャレンジ", area: "スーパー・ニンテンドー・ワールド", level: "E", tags: [], height: "制限なし（※要パワーアップバンド）", duration: "各約2〜3分（ウォークスルー）", advice: "歩いて参加する体験型ミニゲーム集。乗り物ではないため落下・酔い・暗闇恐怖などは一切なく、体を動かしてクッパJr.とのボスバトルに挑戦できます。", tips: "パワーアップバンドでキー（鍵）を3つ集めるとボスバトルへ進めます。怖さゼロで達成感抜群です。", x: 88, y: 22 },
+      { id: "donkey-kong", areaOrder: 4, name: "ドンキーコングのクレイジー・トロッコ", area: "スーパー・ニンテンドー・ワールド", level: "B", tags: ["浮遊感", "スピード", "ドッキリ", "高所"], height: "122cm以上（同伴107cm以上）", duration: "約2分", advice: "「途切れたレールをジャンプする！」という予測不能な視覚ドッキリと、トロッコ特有の激しい横揺れ・スピード感・一瞬の浮遊感がある本格コースターです。", tips: "アーム機構で車体を支えるためAランク絶叫機ほどの極端な急降下はありませんが、スリルはしっかりあります。", x: 89, y: 13 },
+      { id: "minion-mission", areaOrder: 5, name: "ミニオン・ハチャメチャ・ミッション ～大悪党への道～", area: "ミニオン・パーク", level: "D", tags: [], height: "122cm未満は付添者同伴（抱っこ不可）", duration: "約7分", advice: "動く歩道（ベルトコンベア）の上に立って専用ブラスターでターゲットを撃つシューティング！乗り物の揺れ・落下・浮遊感は完全にゼロです。", tips: "床を移動するだけなので、映像酔いしやすい方や絶叫NGの方でも大盛り上がりできます。", x: 22, y: 78 },
+      { id: "minion-ride", areaOrder: 6, name: "ミニオン・ハチャメチャ・ライド", area: "ミニオン・パーク", level: "C", tags: ["ドッキリ", "浮遊感"], height: "122cm以上（同伴102cm以上）", duration: "約18分（ライド約5分）", advice: "乗り物はその場で前後左右に激しく揺れるだけですが、巨大ドームスクリーンの立体映像と連動するため、本当に急降下しているような強い浮遊感と驚きがあります。", tips: "可愛らしいミニオンの世界観なのでホラー要素はゼロ！映像でフワッとしたり酔いそうになったら、数秒目を閉じればすぐ現実に戻れます。", x: 28, y: 86 },
+      { id: "minion-ice", areaOrder: 7, name: "ミニオン・ハチャメチャ・アイス", area: "ミニオン・パーク", level: "D", tags: ["スピード"], height: "122cm以上（同伴92cm以上）", duration: "約1分30秒", advice: "氷の上を製氷車が予測不能にクルクル滑る屋外ライド。高さや急降下はありませんが、急旋回による遠心力と回転スピードが意外とあります。", tips: "コーヒーカップ系の横回転が平気なら低学年でも余裕！陽気な音楽で楽しく乗れます。", x: 34, y: 79 },
+      { id: "forbidden-journey", areaOrder: 8, name: "ハリー・ポッター・アンド・ザ・フォービドゥン・ジャーニー", area: "ウィザーディング・ワールド・オブ・ハリー・ポッター", level: "C", tags: ["ホラー", "ドッキリ", "浮遊感"], height: "122cm以上", duration: "約5分", advice: "ロボットアームによる激しい前後左右の揺れ・回転と3D映像が融合。急降下のような浮遊感や高所飛行感に加え、ディメンターや巨大クモが迫るホラー・ドッキリ要素が強めです。", tips: "怖いシーンや映像酔いしそうな時は「目を閉じる」だけで一気に怖さが半減します（実際の座席は地上数メートルを動いているだけです）。", x: 46, y: 14 },
+      { id: "hippogriff", areaOrder: 9, name: "フライト・オブ・ザ・ヒッポグリフ™", area: "ウィザーディング・ワールド・オブ・ハリー・ポッター", level: "C", tags: ["スピード", "高所"], height: "122cm以上（同伴92cm以上）", duration: "約2分", advice: "ファミリー向け屋外コースターですが、意外と見晴らしが良く高さと風を切るスピード感があります。極端な急降下はないためコースター入門に最適です。", tips: "乗車時間が約2分と短く、ホグワーツ城やハグリッドの小屋を眺める余裕があれば怖くありません。", x: 56, y: 19 },
+      { id: "wand-magic", areaOrder: 10, name: "ワンド・マジック", area: "ウィザーディング・ワールド・オブ・ハリー・ポッター", level: "E", tags: [], height: "制限なし（※専用杖「マジカル・ワンド」が必要）", duration: "自由体験", advice: "エリア内のスポットで呪文を唱えながら杖を振って魔法をかける体験型アトラクション。乗り物ではないため怖さや揺れは完全にゼロです。", tips: "クルーが杖の振り方を優しく教えてくれるので、小さな子どもから大人まで魔法使い気分を満喫できます。", x: 50, y: 23 },
+      { id: "snoopy-flying-ace", areaOrder: 11, name: "スヌーピーのフライング・エース・アドベンチャー", area: "ユニバーサル・ワンダーランド", level: "C", tags: ["スピード"], height: "122cm以上（同伴92cm以上）", duration: "約1分30秒", advice: "屋内型コースター。92cmから乗れる安心設計ですが、屋内ならではのスピード感があります。", tips: "約90秒の短時間ライド！低学年なら余裕で笑顔になれる、コースターデビューにぴったりのライドです。", x: 10, y: 16 },
+      { id: "flying-snoopy", areaOrder: 12, name: "フライング・スヌーピー", area: "ユニバーサル・ワンダーランド", level: "D", tags: ["高所"], height: "122cm以上（同伴92cm以上）", duration: "約2分", advice: "スヌーピーの背中に乗って旋回するライド。手元のレバーで高さを自由自在に操作できるため、高く上げなければ地上スレスレの安心フライトになります。", tips: "高い所が苦手な方は、レバーを引かずに一番低い位置をキープすれば未就学児でも全く怖くありません。", x: 20, y: 16 },
+      { id: "kitty-cupcake", areaOrder: 13, name: "ハローキティのカップケーキ・ドリーム", area: "ユニバーサル・ワンダーランド", level: "D", tags: [], height: "122cm未満は付添者同伴", duration: "約2分", advice: "可愛いケーキ型のコーヒーカップ。中央のハンドルを回さなければゆっくり回るだけですが、回しすぎると遠心力の回転スピードが出ます。", tips: "回転酔いが心配な方は、同乗者に「ハンドルは回さないで！」と伝えておけば超穏やかに楽しめます。", x: 15, y: 27 },
+      { id: "flying-dinosaur", areaOrder: 14, name: "ザ・フライング・ダイナソー", area: "ジュラシック・パーク", level: "B", tags: ["高所", "スピード"], height: "132cm以上〜198cm未満", duration: "約3分", advice: "うつ伏せ姿勢で地上約50mへ引き上げられ、真下を向いたまま急滑空するコースター。強烈なGとスピード・高所恐怖が襲います。", tips: "絶叫や高い所が苦手な方は無理せず回避推奨！地上から見上げるだけでも迫力満点です。", x: 84, y: 67 },
+      { id: "jurassic-ride", areaOrder: 15, name: "ジュラシック・パーク・ザ・ライド", area: "ジュラシック・パーク", level: "B", tags: ["浮遊感", "高所", "スピード", "ドッキリ"], height: "107cm以上（同伴122cm未満要付添）", duration: "約7分", advice: "前半5分は穏やかな恐竜ウォッチングですが、後半の屋内エリアで恐竜の急襲（ドッキリ）があり、最後に25.9mの急降下（一瞬の強い浮遊感）があります。", tips: "急降下は最後の1回（約3秒）だけ！落下直前にTレックスが目の前に現れるので、そこだけ目を閉じてバーをしっかり握れば乗り切れます。", x: 73, y: 71 },
+      { id: "backdrop", areaOrder: 16, name: "ハリウッド・ドリーム・ザ・ライド ～バックドロップ～", area: "ハリウッド・エリア", level: "B", tags: ["浮遊感", "高所", "スピード"], height: "132cm以上", duration: "約3分", advice: "後ろ向きで地上43mまで巻き上げられ、先が見えないまま急降下する絶叫コースター。強烈な浮遊感が何度も続きます。", tips: "絶叫苦手さんは絶対回避推奨！前向き通常版でも十分にスリルがあるので注意してください。", x: 9, y: 42 },
+      { id: "hollywood-dream", areaOrder: 17, name: "ハリウッド・ドリーム・ザ・ライド", area: "ハリウッド・エリア", level: "B", tags: ["浮遊感", "高所", "スピード"], height: "132cm以上", duration: "約3分", advice: "高さ43mからの急降下と連続するキャメルバック（起伏）で、内臓がフワッとする強い浮遊感が何度も味わえる本格コースター。", tips: "どうしても挑戦する場合は、揺れが比較的マイルドな「前方の車両」をリクエストすると少しだけ楽になります。", x: 16, y: 42 },
+      { id: "space-fantasy", areaOrder: 18, name: "スペース・ファンタジー・ザ・ライド", area: "ハリウッド・エリア", level: "B", tags: ["スピード"], height: "122cm以上（同伴102cm以上）", duration: "約10分", advice: "真っ暗な宇宙空間を4人乗りライドが回転しながら疾走。大きな急降下による浮遊感は少ないですが、暗闇と遠心力のスピード感があります。", tips: "屋外コースターのような高さの恐怖はありません。回転で目が回りやすい方は進行方向の一点を見つめましょう。", x: 24, y: 42 },
+      { id: "shrek-4d", areaOrder: 19, name: "シュレック4-Dアドベンチャー", area: "ハリウッド・エリア", level: "D", tags: ["ドッキリ"], height: "制限なし（単独着席が必要）", duration: "約25分", advice: "3D映像に合わせて座席がガタガタ動いたり、水しぶき・風が吹き付けるシアターアトラクション。落下や高所の怖さはありませんが、座席の急な振動と驚かし（ドッキリ）があります。", tips: "クモが足元を走るようなエア演出や水しぶきで少しビックリしますが、コミカルで楽しい冒険ストーリーです。", x: 10, y: 50 },
+      { id: "sesame-4d", areaOrder: 20, name: "セサミストリート4-Dムービーマジック", area: "ハリウッド・エリア", level: "D", tags: ["ドッキリ"], height: "制限なし（単独着席が必要）", duration: "約25分", advice: "エルモたちと一緒に3D映像と座席の動き・水しぶき・風を体感するシアターショー。怖さはほぼありませんが、座席の揺れと水しぶきのドッキリ演出があります。", tips: "シュレック4-Dと同じ劇場で時間帯により入れ替わり上映されます。明るく可愛い内容なので低学年でも余裕です。", x: 17, y: 50 },
+      { id: "universal-monsters", areaOrder: 21, name: "ユニバーサル・モンスター・ライブ・ロックンロール・ショー", area: "ハリウッド・エリア", level: "E", tags: [], height: "制限なし", duration: "約25分", advice: "ドラキュラやフランケンシュタインなどのモンスターが登場し、大音量の生歌＆ダンスを繰り広げるライブショー。見た目はホラー系ですが中身は陽気なコメディロックです！", tips: "照明の暗転やパイロ（火花・爆音）のドッキリ演出が少しありますが、お化け屋敷のような怖さは一切ありません。", x: 24, y: 50 },
+      { id: "curious-george", areaOrder: 22, name: "プレイング・ウィズおさるのジョージ", area: "ハリウッド・エリア", level: "E", tags: [], height: "制限なし", duration: "約20分", advice: "アニメ制作スタジオを舞台におさるのジョージと遊べるシアター型ショー。怖い演出は一切なく、ほのぼのとした笑顔あふれる時間です。", tips: "小さなお子様連れはもちろん、歩き疲れて癒やされたい大人にもおすすめの超安心アトラクションです。", x: 12, y: 58 },
+      { id: "sing-on-tour", areaOrder: 23, name: "シング・オン・ツアー", area: "ハリウッド・エリア", level: "E", tags: [], height: "制限なし", duration: "約20分", advice: "映画『SING』のキャラクターたちが目の前で生歌とダンスを披露するシアターショー。座席は動かず、明るくハッピーな空間で思いっきり楽しめます。", tips: "空調の効いた劇場で座って鑑賞できるため、休憩がてら最高のエンタメを味わえます。", x: 22, y: 58 },
+      { id: "conan-4d", areaOrder: 24, name: "名探偵コナン4-Ｄライブ・ショー～星空の宝石(ジュエル)～", area: "ニューヨーク・エリア", level: "D", tags: ["ドッキリ"], height: "制限なし", duration: "約30分", advice: "巨大スクリーン映像×リアルキャストのアクション×音響・照明・水しぶきなどの特殊効果が融合したシアターショー！乗り物ではないため酔いや落下はゼロですが、閃光や爆音・アクションのドッキリ演出があります。", tips: "コナンやキッドの迫力あるライブアクションが目の前で繰り広げられます。ホラーではないので低学年でも楽しめます！", x: 18, y: 63 },
+      { id: "jaws", areaOrder: 25, name: "ジョーズ", area: "アミティ・ビレッジ", level: "D", tags: ["ドッキリ"], height: "122cm未満は付添者同伴", duration: "約7分", advice: "大型ボートで水上を進むだけなので落下・スピードの怖さはゼロ！ただし巨大ザメの急襲、爆発の炎、クルーの銃声など「ドッキリ演出」が複数回あります。", tips: "サメはボートの左側から近づくことが多いので、少しでも距離を取りたい場合は右側〜中央寄りの席が安心です。", x: 82, y: 39 },
+      { id: "waterworld", areaOrder: 26, name: "ウォーターワールド", area: "ウォーターワールド", level: "C", tags: ["ドッキリ"], height: "制限なし", duration: "約20分", advice: "客席に座って鑑賞する水上スタントアクションショー。乗り物ではないため酔いや落下はゼロですが、水上バイクの爆音・銃声・炎の爆発・大量の水しぶきなど「ドッキリ要素」が満載です。", tips: "大きな音や水しぶきを避けたい場合は、青いベンチ（濡れるゾーン）を避けて後方・上段の茶色いベンチに座りましょう。", x: 82, y: 53 }
+    ];
+
+    let ATTRACTIONS = loadCachedAttractions();
+    let favorites = new Set(JSON.parse(localStorage.getItem("usj_fav_ids") || "[]"));
+    let state = {
+      tab: "list",
+      selectedLevels: new Set(["C", "D", "E"]),
+      allowedTags: new Set(ALL_TAGS),
+      selectedArea: "ALL",
+      searchQuery: "",
+      sortBy: "safe",
+      onlyFav: false,
+      selectedMapId: null,
+      devUnlocked: false
+    };
+
+    let db = null;
+    let masterDocRef = null;
+
+    function loadCachedAttractions() {
+      try {
+        const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_ATTRACTIONS));
+    }
+
+    function saveCachedAttractions(list) {
+      try {
+        localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function setSyncStatus(text, styleClass) {
+      const badge = document.getElementById("syncBadge");
+      badge.textContent = text;
+      badge.className = `text-[10px] font-bold px-2 py-1 rounded-full ${styleClass}`;
+    }
+
+    async function initFirebaseSync() {
+      try {
+        const app = initializeApp(FIREBASE_CONFIG);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+        await signInAnonymously(auth);
+
+        masterDocRef = doc(db, "usj_map_shared", "attractions_v1");
+        onSnapshot(masterDocRef, async (snap) => {
+          if (snap.exists() && Array.isArray(snap.data().items)) {
+            ATTRACTIONS = snap.data().items;
+            saveCachedAttractions(ATTRACTIONS);
+            renderAll();
+            setSyncStatus("全端末同期", "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40");
+          } else {
+            await setDoc(masterDocRef, { items: ATTRACTIONS, updatedAt: Date.now() });
+            setSyncStatus("全端末同期", "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40");
+          }
+        }, (err) => {
+          console.error(err);
+          setSyncStatus("ローカル", "bg-amber-500/20 text-amber-200");
+        });
+      } catch (e) {
+        console.error(e);
+        setSyncStatus("ローカル", "bg-amber-500/20 text-amber-200");
+      }
+    }
+
+    async function persistAttractionsToCloud(newList) {
+      ATTRACTIONS = newList;
+      saveCachedAttractions(ATTRACTIONS);
+      renderAll();
+      if (masterDocRef) {
+        setSyncStatus("同期中...", "bg-sky-500/30 text-sky-200");
+        try {
+          await setDoc(masterDocRef, { items: ATTRACTIONS, updatedAt: Date.now() });
+          setSyncStatus("全端末同期", "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40");
+        } catch (e) {
+          console.error(e);
+          showToast("クラウド保存に失敗しました（Firestoreルールを確認してください）");
+          setSyncStatus("保存エラー", "bg-rose-500/30 text-rose-200");
+        }
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add("hidden"), 2400);
+    }
+
+    function getFilteredAttractions() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return ATTRACTIONS.filter(item => {
+        if (!state.selectedLevels.has(item.level)) return false;
+        if (state.onlyFav && !favorites.has(item.id)) return false;
+        if (state.selectedArea !== "ALL" && item.area !== state.selectedArea) return false;
+        for (const t of (item.tags || [])) {
+          if (!state.allowedTags.has(t)) return false;
+        }
+        if (q) {
+          const hay = `${item.name} ${item.area} ${item.advice || ""} ${item.tips || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        if (state.sortBy === "safe") {
+          return (LEVEL_META[a.level]?.order || 0) - (LEVEL_META[b.level]?.order || 0) || (a.areaOrder || 99) - (b.areaOrder || 99);
+        }
+        if (state.sortBy === "scary") {
+          return (LEVEL_META[b.level]?.order || 0) - (LEVEL_META[a.level]?.order || 0) || (a.areaOrder || 99) - (b.areaOrder || 99);
+        }
+        return (a.areaOrder || 99) - (b.areaOrder || 99);
+      });
+    }
+
+    function renderLevelButtons() {
+      const container = document.getElementById("levelButtons");
+      container.innerHTML = ["A", "B", "C", "D", "E"].map(lv => {
+        const meta = LEVEL_META[lv];
+        const active = state.selectedLevels.has(lv);
+        return `
+          <button type="button" data-lv="${lv}"
+            class="lv-btn py-2 px-1 rounded-xl border-2 text-center transition active:scale-95 ${
+              active ? meta.ring + " font-extrabold shadow-xs" : "border-slate-200 bg-slate-50 text-slate-400"
+            }">
+            <div class="text-sm leading-none">${lv}</div>
+            <div class="text-[10px] mt-1 truncate">${meta.title}</div>
+          </button>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".lv-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const lv = btn.dataset.lv;
+          if (state.selectedLevels.has(lv)) {
+            state.selectedLevels.delete(lv);
+          } else {
+            state.selectedLevels.add(lv);
+          }
+          renderAll();
+        });
+      });
+
+      const activeList = ["A", "B", "C", "D", "E"].filter(l => state.selectedLevels.has(l));
+      document.getElementById("levelHint").textContent = activeList.length
+        ? activeList.map(l => LEVEL_META[l].desc).join(" / ")
+        : "※ 怖さレベルを1つ以上選択してください";
+    }
+
+    function renderTagButtons() {
+      const container = document.getElementById("tagButtons");
+      container.innerHTML = ALL_TAGS.map(tag => {
+        const active = state.allowedTags.has(tag);
+        return `
+          <button type="button" data-tag="${tag}"
+            class="tag-btn text-xs font-bold px-3 py-1.5 rounded-full border transition active:scale-95 flex items-center gap-1 ${
+              active
+                ? "bg-sky-600 text-white border-sky-600 shadow-xs"
+                : "bg-slate-100 text-slate-400 border-slate-200 line-through"
+            }">
+            <span>${active ? "✓" : "✕"}</span>
+            <span>${TAG_ICONS[tag]} ${tag}</span>
+          </button>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".tag-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const t = btn.dataset.tag;
+          if (state.allowedTags.has(t)) state.allowedTags.delete(t);
+          else state.allowedTags.add(t);
+          renderAll();
+        });
+      });
+    }
+
+    function renderAreaPills() {
+      const container = document.getElementById("areaPills");
+      const areas = ["ALL", ...Object.keys(AREA_COORDS)];
+      container.innerHTML = areas.map(area => {
+        const active = state.selectedArea === area;
+        const shortName = area === "ALL" ? "全エリア"
+          : area.replace("ウィザーディング・ワールド・オブ・", "").replace("スーパー・", "").replace("ユニバーサル・", "");
+        return `
+          <button type="button" data-area="${area}"
+            class="area-pill shrink-0 text-[11px] font-bold px-3 py-1 rounded-full border transition ${
+              active ? "bg-slate-900 text-white border-slate-900" : "bg-slate-50 text-slate-600 border-slate-200"
+            }">
+            ${shortName}
+          </button>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".area-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedArea = btn.dataset.area;
+          renderAll();
+        });
+      });
+    }
+
+    function renderList(filtered) {
+      const container = document.getElementById("viewList");
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">
+            <div class="text-3xl">🔍</div>
+            <p class="font-bold text-sm text-slate-700">条件に合うアトラクションがありません</p>
+            <p class="text-xs text-slate-500">怖さレベルや苦手要素タグのチェックを増やしてみてください。</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const meta = LEVEL_META[item.level] || LEVEL_META.D;
+        const isFav = favorites.has(item.id);
+        const tagsHtml = (item.tags && item.tags.length > 0)
+          ? item.tags.map(t => `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">${TAG_ICONS[t] || ""} ${t}</span>`).join("")
+          : `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">✨ 怖い要素なし</span>`;
+
+        return `
+          <article class="bg-white rounded-2xl p-3.5 shadow-xs border border-slate-200 hover:border-sky-300 transition space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2.5 min-w-0 cursor-pointer open-detail" data-id="${item.id}">
+                <span class="w-9 h-9 rounded-xl ${meta.badge} font-extrabold text-base flex items-center justify-center shrink-0 shadow-xs">
+                  ${item.level}
+                </span>
+                <div class="min-w-0">
+                  <div class="text-[11px] font-bold text-slate-400 truncate">${item.area}</div>
+                  <h3 class="font-bold text-sm text-slate-900 leading-snug">${item.name}</h3>
+                </div>
+              </div>
+              <button type="button" data-fav="${item.id}" class="fav-btn text-xl leading-none p-1 active:scale-125 transition ${isFav ? "text-amber-400" : "text-slate-300"}">
+                ★
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${tagsHtml}
+              <span class="text-[11px] text-slate-400 ml-auto">📏 ${item.height || "制限なし"}</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed line-clamp-2 cursor-pointer open-detail" data-id="${item.id}">
+              ${item.advice || ""}
+            </p>
+          </article>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".fav-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggleFavorite(btn.dataset.fav);
+        });
+      });
+
+      container.querySelectorAll(".open-detail").forEach(el => {
+        el.addEventListener("click", () => openDetailModal(el.dataset.id));
+      });
+    }
+
+    function renderMap(filtered) {
+      const pinsLayer = document.getElementById("mapPinsLayer");
+      pinsLayer.innerHTML = filtered.map(item => {
+        const meta = LEVEL_META[item.level] || LEVEL_META.D;
+        const selected = state.selectedMapId === item.id;
+        return `
+          <g class="map-pin cursor-pointer ${selected ? "pin-selected" : ""}" data-id="${item.id}" transform="translate(${item.x}, ${item.y})">
+            <circle r="${selected ? 4.2 : 3.3}" fill="${meta.pin}" stroke="#ffffff" stroke-width="0.9" />
+            <text y="1.1" font-size="3" fill="#ffffff" font-weight="bold" text-anchor="middle">${item.level}</text>
+          </g>
+        `;
+      }).join("");
+
+      pinsLayer.querySelectorAll(".map-pin").forEach(pin => {
+        pin.addEventListener("click", () => {
+          state.selectedMapId = pin.dataset.id;
+          renderMap(filtered);
+        });
+      });
+
+      const cardBox = document.getElementById("mapSelectedCard");
+      const target = filtered.find(i => i.id === state.selectedMapId);
+      if (!target) {
+        cardBox.classList.add("hidden");
+        return;
+      }
+
+      const meta = LEVEL_META[target.level] || LEVEL_META.D;
+      const isFav = favorites.has(target.id);
+      cardBox.classList.remove("hidden");
+      cardBox.innerHTML = `
+        <div class="bg-white rounded-2xl p-4 shadow-md border-2 border-sky-400 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl ${meta.badge} font-extrabold text-base flex items-center justify-center shrink-0">${target.level}</span>
+              <div>
+                <div class="text-[11px] font-bold text-sky-600">${target.area}</div>
+                <h3 class="font-bold text-sm text-slate-900">${target.name}</h3>
+              </div>
+            </div>
+            <button type="button" id="mapCardFav" class="text-xl ${isFav ? "text-amber-400" : "text-slate-300"}">★</button>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">${target.advice}</p>
+          <button type="button" id="mapCardDetailBtn" class="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">
+            攻略メモ・詳細を見る
+          </button>
+        </div>
+      `;
+      document.getElementById("mapCardFav").addEventListener("click", () => toggleFavorite(target.id));
+      document.getElementById("mapCardDetailBtn").addEventListener("click", () => openDetailModal(target.id));
+    }
+
+    function openDetailModal(id) {
+      const item = ATTRACTIONS.find(a => a.id === id);
+      if (!item) return;
+      const meta = LEVEL_META[item.level] || LEVEL_META.D;
+      const isFav = favorites.has(item.id);
+      const modal = document.getElementById("detailModal");
+      const body = document.getElementById("detailModalBody");
+
+      body.innerHTML = `
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="w-11 h-11 rounded-2xl ${meta.badge} font-extrabold text-xl flex items-center justify-center shrink-0">${item.level}</span>
+            <div>
+              <span class="text-xs font-bold text-sky-600">${item.area}</span>
+              <h2 class="font-extrabold text-base text-slate-900 leading-snug">${item.name}</h2>
+            </div>
+          </div>
+          <button type="button" id="closeModalBtn" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">${meta.desc}</span>
+          ${(item.tags || []).map(t => `<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700">${TAG_ICONS[t] || ""} ${t}</span>`).join("")}
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div><span class="text-slate-400 block">身長制限</span><strong class="text-slate-800">${item.height || "制限なし"}</strong></div>
+          <div><span class="text-slate-400 block">所要時間</span><strong class="text-slate-800">${item.duration || "不明"}</strong></div>
+        </div>
+        <div class="space-y-1">
+          <h3 class="text-xs font-bold text-slate-800">🎢 どこが怖い？アトラクション特徴</h3>
+          <p class="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl">${item.advice || "情報なし"}</p>
+        </div>
+        <div class="space-y-1">
+          <h3 class="text-xs font-bold text-emerald-700">💡 絶叫苦手さん向け・安心のコツ</h3>
+          <p class="text-xs text-emerald-900 leading-relaxed bg-emerald-50 p-3 rounded-xl border border-emerald-200">${item.tips || "無理せず楽しみましょう！"}</p>
+        </div>
+        <button type="button" id="modalFavToggle" class="w-full py-3 rounded-xl font-bold text-xs ${isFav ? "bg-amber-400 text-slate-950" : "bg-slate-900 text-white"}">
+          ${isFav ? "★ 乗りたいリスト登録済み（解除する）" : "☆ 乗りたいリストに追加する"}
+        </button>
+      `;
+
+      modal.classList.remove("hidden");
+      document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.add("hidden"));
+      document.getElementById("modalFavToggle").addEventListener("click", () => {
+        toggleFavorite(item.id);
+        openDetailModal(item.id);
+      });
+    }
+
+    function toggleFavorite(id) {
+      if (favorites.has(id)) favorites.delete(id);
+      else favorites.add(id);
+      localStorage.setItem("usj_fav_ids", JSON.stringify([...favorites]));
+      renderAll();
+    }
+
+    function renderDevEditor() {
+      const lockScreen = document.getElementById("devLockScreen");
+      const editorBody = document.getElementById("devEditorBody");
+      if (!state.devUnlocked) {
+        lockScreen.classList.remove("hidden");
+        editorBody.classList.add("hidden");
+        return;
+      }
+      lockScreen.classList.add("hidden");
+      editorBody.classList.remove("hidden");
+
+      const areaSelect = document.getElementById("newAttrArea");
+      if (areaSelect.options.length === 0) {
+        Object.keys(AREA_COORDS).forEach(a => {
+          const opt = document.createElement("option");
+          opt.value = a;
+          opt.textContent = a;
+          areaSelect.appendChild(opt);
+        });
+      }
+
+      const tagsBox = document.getElementById("newAttrTagsBox");
+      if (tagsBox.children.length === 0) {
+        tagsBox.innerHTML = ALL_TAGS.map(t => `
+          <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 cursor-pointer">
+            <input type="checkbox" value="${t}" class="new-attr-tag-cb" />
+            <span>${TAG_ICONS[t]} ${t}</span>
+          </label>
+        `).join("");
+      }
+
+      const listContainer = document.getElementById("devAttrList");
+      listContainer.innerHTML = ATTRACTIONS.map((item, idx) => `
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-bold text-slate-400">#${idx + 1} / ${item.area}</span>
+              <h4 class="font-bold text-xs text-slate-900">${item.name}</h4>
+            </div>
+            <button type="button" data-del-idx="${idx}" class="dev-del-btn text-xs px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold">
+              削除
+            </button>
+          </div>
+          <div class="flex items-center gap-1">
+            ${["A", "B", "C", "D", "E"].map(lv => `
+              <button type="button" data-idx="${idx}" data-lv="${lv}"
+                class="dev-lv-btn flex-1 py-1 rounded-lg text-xs font-extrabold border ${
+                  item.level === lv ? LEVEL_META[lv].badge + " border-transparent" : "bg-slate-50 text-slate-500 border-slate-200"
+                }">
+                ${lv}
+              </button>
+            `).join("")}
+          </div>
+          <div class="flex flex-wrap gap-1">
+            ${ALL_TAGS.map(t => {
+              const has = (item.tags || []).includes(t);
+              return `
+                <button type="button" data-idx="${idx}" data-tag="${t}"
+                  class="dev-tag-btn text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                    has ? "bg-sky-600 text-white border-sky-600" : "bg-slate-50 text-slate-400 border-slate-200"
+                  }">
+                  ${t}
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      listContainer.querySelectorAll(".dev-lv-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const updated = JSON.parse(JSON.stringify(ATTRACTIONS));
+          updated[Number(btn.dataset.idx)].level = btn.dataset.lv;
+          persistAttractionsToCloud(updated);
+        });
+      });
+
+      listContainer.querySelectorAll(".dev-tag-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const updated = JSON.parse(JSON.stringify(ATTRACTIONS));
+          const target = updated[Number(btn.dataset.idx)];
+          const t = btn.dataset.tag;
+          target.tags = target.tags || [];
+          if (target.tags.includes(t)) target.tags = target.tags.filter(x => x !== t);
+          else target.tags.push(t);
+          persistAttractionsToCloud(updated);
+        });
+      });
+
+      listContainer.querySelectorAll(".dev-del-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.delIdx);
+          if (!confirm(`「${ATTRACTIONS[idx].name}」を削除しますか？`)) return;
+          const updated = ATTRACTIONS.filter((_, i) => i !== idx);
+          persistAttractionsToCloud(updated);
+          showToast("削除して全端末に同期しました");
+        });
+      });
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      document.getElementById("viewList").classList.toggle("hidden", tab !== "list");
+      document.getElementById("viewMap").classList.toggle("hidden", tab !== "map");
+      document.getElementById("viewDev").classList.toggle("hidden", tab !== "dev");
+      document.getElementById("filterSection").classList.toggle("hidden", tab === "dev");
+      document.getElementById("resultHeader").classList.toggle("hidden", tab === "dev");
+
+      ["tabList", "tabMap", "tabDev"].forEach(id => {
+        const active = (id === "tabList" && tab === "list") || (id === "tabMap" && tab === "map") || (id === "tabDev" && tab === "dev");
+        document.getElementById(id).className = `flex flex-col items-center justify-center gap-0.5 font-bold ${active ? "text-sky-600" : "text-slate-400"}`;
+      });
+      renderAll();
+    }
+
+    function renderAll() {
+      document.getElementById("favCountBadge").textContent = favorites.size;
+      const favBtn = document.getElementById("btnFavFilter");
+      favBtn.className = state.onlyFav
+        ? "text-xs font-bold px-2.5 py-1.5 rounded-full bg-amber-400 text-slate-950 flex items-center gap-1 active:scale-95 transition"
+        : "text-xs font-bold px-2.5 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-amber-300 flex items-center gap-1 active:scale-95 transition";
+
+      renderLevelButtons();
+      renderTagButtons();
+      renderAreaPills();
+
+      const filtered = getFilteredAttractions();
+      document.getElementById("resultCount").textContent = filtered.length;
+      document.getElementById("activeFilterSummary").textContent = `全${ATTRACTIONS.length}件中`;
+
+      if (state.tab === "list") renderList(filtered);
+      if (state.tab === "map") renderMap(filtered);
+      if (state.tab === "dev") renderDevEditor();
+    }
+
+    document.getElementById("presetSafe").addEventListener("click", () => {
+      state.selectedLevels = new Set(["C", "D", "E"]);
+      renderAll();
+    });
+    document.getElementById("presetAll").addEventListener("click", () => {
+      state.selectedLevels = new Set(["A", "B", "C", "D", "E"]);
+      renderAll();
+    });
+    document.getElementById("btnAllTagsOn").addEventListener("click", () => {
+      state.allowedTags = new Set(ALL_TAGS);
+      renderAll();
+    });
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      renderAll();
+    });
+    document.getElementById("sortSelect").addEventListener("change", (e) => {
+      state.sortBy = e.target.value;
+      renderAll();
+    });
+    document.getElementById("btnFavFilter").addEventListener("click", () => {
+      state.onlyFav = !state.onlyFav;
+      renderAll();
+    });
+
+    document.getElementById("tabList").addEventListener("click", () => switchTab("list"));
+    document.getElementById("tabMap").addEventListener("click", () => switchTab("map"));
+    document.getElementById("tabDev").addEventListener("click", () => switchTab("dev"));
+
+    document.getElementById("detailModal").addEventListener("click", (e) => {
+      if (e.target.id === "detailModal") e.target.classList.add("hidden");
+    });
+
+    document.getElementById("btnDevUnlock").addEventListener("click", () => {
+      const val = document.getElementById("devPassInput").value.trim();
+      if (val === DEV_SECRET_CODE) {
+        state.devUnlocked = true;
+        document.getElementById("devPassInput").value = "";
+        document.getElementById("devPassError").classList.add("hidden");
+        renderDevEditor();
+      } else {
+        document.getElementById("devPassError").classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("btnDevLock").addEventListener("click", () => {
+      state.devUnlocked = false;
+      switchTab("list");
+    });
+
+    document.getElementById("btnToggleAddForm").addEventListener("click", () => {
+      document.getElementById("devAddForm").classList.toggle("hidden");
+    });
+    document.getElementById("btnCancelAddForm").addEventListener("click", () => {
+      document.getElementById("devAddForm").classList.add("hidden");
+    });
+
+    document.getElementById("devAddForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("newAttrName").value.trim();
+      const area = document.getElementById("newAttrArea").value;
+      const level = document.getElementById("newAttrLevel").value;
+      const tags = [...document.querySelectorAll(".new-attr-tag-cb:checked")].map(cb => cb.value);
+      const height = document.getElementById("newAttrHeight").value.trim() || "制限なし";
+      const duration = document.getElementById("newAttrDuration").value.trim() || "不明";
+      const advice = document.getElementById("newAttrAdvice").value.trim() || "詳細は現地でご確認ください。";
+      const tips = document.getElementById("newAttrTips").value.trim() || "無理せず楽しみましょう！";
+
+      const base = AREA_COORDS[area] || { x: 50, y: 50 };
+      const offsetX = Math.round((Math.random() - 0.5) * 8);
+      const offsetY = Math.round((Math.random() - 0.5) * 8);
+
+      const newItem = {
+        id: "custom-" + Date.now(),
+        areaOrder: ATTRACTIONS.length + 1,
+        name,
+        area,
+        level,
+        tags,
+        height,
+        duration,
+        advice,
+        tips,
+        x: Math.max(6, Math.min(94, base.x + offsetX)),
+        y: Math.max(8, Math.min(92, base.y + offsetY))
+      };
+
+      const updated = [...ATTRACTIONS, newItem];
+      persistAttractionsToCloud(updated);
+      e.target.reset();
+      document.getElementById("devAddForm").classList.add("hidden");
+      showToast("新規アトラクションを追加・全端末に同期しました！");
+    });
+
+    document.getElementById("btnDevResetDefault").addEventListener("click", () => {
+      if (!confirm("全26種の初期データに戻しますか？（全端末に反映されます）")) return;
+      persistAttractionsToCloud(JSON.parse(JSON.stringify(DEFAULT_ATTRACTIONS)));
+      showToast("初期26種にリセットしました");
+    });
+
+    renderAll();
+    initFirebaseSync();
+  </script>
+</body>
+</html>
